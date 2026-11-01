@@ -1,0 +1,20 @@
+{
+  "P1": {
+    "paper_id": "P1",
+    "title": "ResearchALLWHATYOUNEED",
+    "file_name": "sample.pdf",
+    "total_pages": 15,
+    "num_elements": 50,
+    "num_parents": 50,
+    "num_children": 70
+  },
+  "P2": {
+    "paper_id": "P2",
+    "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+    "file_name": "BERT research.pdf",
+    "total_pages": 16,
+    "num_elements": 63,
+    "num_parents": 64,
+    "num_children": 96
+  }
+}

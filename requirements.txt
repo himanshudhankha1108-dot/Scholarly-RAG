@@ -1,0 +1,23 @@
+# Core API & UI
+fastapi==0.115.0
+uvicorn==0.30.6
+streamlit==1.39.0
+pydantic==2.9.2
+pydantic-settings==2.5.2
+python-dotenv==1.0.1
+
+# Milestone 1: PDF Layout Parsing, LaTeX & Mac Native OCR
+docling>=2.15.0
+ocrmac>=1.0.0
+pymupdf>=1.24.10
+pillow>=10.4.0
+
+# Milestone 2 & 3: Embeddings, Reranking & Local Qdrant DB
+torch>=2.4.0
+FlagEmbedding>=1.2.11
+qdrant-client>=1.11.3
+flashrank>=0.2.9
+
+# Milestone 4: LLM & Vision Clients (Cloud + Local Fallback)
+groq>=0.11.0
+ollama>=0.3.3

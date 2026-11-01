@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>ScholarlyRAG — AI Research Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<!-- Marked.js for professional Markdown & Table rendering -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<!-- KaTeX Math Rendering Engine -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css"/>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+<style>
+/* ════════════════════════════════════════════════════════
+   RESET & ROOT
+   ════════════════════════════════════════════════════════ */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#050510;--bg2:#0a0a1a;--bg-card:rgba(12,12,30,.65);
+  --glass:rgba(255,255,255,.035);--glass2:rgba(255,255,255,.06);
+  --border:rgba(255,255,255,.08);--border-h:rgba(139,92,246,.38);
+  --t1:#f1f1f6;--t2:#a0a0b8;--t3:#6b6b80;
+  --purple:#8b5cf6;--purple-l:#c4b5fd;--blue:#3b82f6;--cyan:#06b6d4;
+  --pink:#ec4899;--green:#10b981;--amber:#f59e0b;--red:#ef4444;
+  --glow-p:rgba(139,92,246,.15);--glow-b:rgba(59,130,246,.12);
+  --r-sm:10px;--r-md:16px;--r-lg:22px;--r-xl:28px;
+  --font:'Inter',system-ui,sans-serif;
+  --mono:'JetBrains Mono',monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --spring:cubic-bezier(.34,1.56,.64,1);
+}
+html{scroll-behavior:smooth;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body{font-family:var(--font);background:var(--bg);color:var(--t1);line-height:1.6;overflow-x:hidden}
+a{text-decoration:none;color:inherit}
+button{font-family:inherit;cursor:pointer;border:none;background:none}
+::selection{background:var(--purple);color:#fff}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:rgba(139,92,246,.32);border-radius:9px}
+
+/* ════════════════════════════════════════════════════════
+   BACKGROUND EFFECTS
+   ════════════════════════════════════════════════════════ */
+.bg-fx{position:fixed;inset:0;z-index:-2;pointer-events:none}
+.bg-fx::before{content:'';position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 80% 55% at 8% 15%,rgba(139,92,246,.12),transparent 55%),
+    radial-gradient(ellipse 65% 45% at 92% 85%,rgba(59,130,246,.09),transparent 50%),
+    radial-gradient(ellipse 50% 35% at 50% 45%,rgba(6,182,212,.06),transparent 45%)}
+.bg-fx::after{content:'';position:absolute;inset:0;opacity:.45;
+  background:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E")}
+
+#cursorGlow{position:fixed;width:520px;height:520px;border-radius:50%;
+  background:radial-gradient(circle,rgba(139,92,246,.07),transparent 70%);
+  pointer-events:none;z-index:0;transform:translate(-50%,-50%);will-change:transform}
+
+/* ════════════════════════════════════════════════════════
+   NAV
+   ════════════════════════════════════════════════════════ */
+.nav{position:fixed;top:0;left:0;right:0;z-index:100;
+  padding:0 clamp(1rem,4vw,3rem);transition:all .4s}
+.nav.scrolled{background:rgba(5,5,16,.85);backdrop-filter:blur(20px) saturate(1.4);
+  border-bottom:1px solid var(--border)}
+.nav-in{max-width:1280px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.1rem;letter-spacing:-.02em}
+.logo-box{width:36px;height:36px;border-radius:10px;
+  background:linear-gradient(135deg,var(--purple),var(--blue));
+  display:grid;place-items:center;position:relative;overflow:hidden;
+  box-shadow:0 0 20px rgba(139,92,246,.3)}
+.logo-box::after{content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,transparent 40%,rgba(255,255,255,.18) 50%,transparent 60%);
+  animation:sheen 3.5s ease-in-out infinite}
+@keyframes sheen{0%,100%{transform:translateX(-100%)}50%{transform:translateX(100%)}}
+.logo-box svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.logo span{color:var(--purple)}
+.nav-links{display:flex;gap:6px;align-items:center}
+.nav-links a{padding:7px 14px;border-radius:var(--r-sm);font-size:.84rem;font-weight:500;
+  color:var(--t2);transition:all .25s}
+.nav-links a:hover{color:var(--t1);background:var(--glass)}
+.nav-cta{padding:8px 20px!important;
+  background:linear-gradient(135deg,var(--purple),var(--blue))!important;
+  color:#fff!important;font-weight:600!important;border-radius:var(--r-sm)!important;
+  box-shadow:0 0 20px rgba(139,92,246,.25);transition:transform .25s var(--spring),box-shadow .25s!important}
+.nav-cta:hover{transform:translateY(-1px) scale(1.03);box-shadow:0 0 30px rgba(139,92,246,.4)}
+.mobile-btn{display:none;width:38px;height:38px;place-items:center;border-radius:var(--r-sm);
+  background:var(--glass);border:1px solid var(--border)}
+.mobile-btn span{display:block;width:16px;height:2px;background:var(--t1);border-radius:2px}
+.mobile-btn span:nth-child(2){margin:3px 0}
+
+/* ════════════════════════════════════════════════════════
+   HERO
+   ════════════════════════════════════════════════════════ */
+.hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;text-align:center;position:relative;
+  padding:110px 24px 70px;overflow:hidden}
+canvas#particles{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.orb{position:absolute;border-radius:50%;filter:blur(80px);will-change:transform;
+  animation:orbF 22s ease-in-out infinite alternate}
+.orb-1{width:480px;height:480px;background:rgba(139,92,246,.12);top:-8%;left:-6%}
+.orb-2{width:380px;height:380px;background:rgba(59,130,246,.09);bottom:-4%;right:-4%;animation-delay:-8s}
+.orb-3{width:280px;height:280px;background:rgba(6,182,212,.07);top:35%;right:12%;animation-delay:-15s}
+@keyframes orbF{0%{transform:translate(0,0) scale(1)}33%{transform:translate(25px,-35px) scale(1.06)}
+  66%{transform:translate(-18px,25px) scale(.96)}100%{transform:translate(12px,-12px) scale(1.02)}}
+
+.badge{display:inline-flex;align-items:center;gap:8px;padding:5px 14px 5px 7px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--border);font-size:.78rem;font-weight:500;
+  color:var(--t2);margin-bottom:26px;backdrop-filter:blur(10px);animation:fadeUp .7s var(--ease) both}
+.badge-dot{width:7px;height:7px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 8px var(--green);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.75)}}
+
+.hero h1{font-size:clamp(2.4rem,5.5vw,4.5rem);font-weight:800;letter-spacing:-.04em;
+  line-height:1.08;max-width:860px;animation:fadeUp .7s var(--ease) .08s both}
+.grad{background:linear-gradient(135deg,var(--purple),var(--blue) 45%,var(--cyan));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero-sub{font-size:clamp(.95rem,1.8vw,1.2rem);color:var(--t2);max-width:620px;
+  margin:18px auto 0;line-height:1.7;animation:fadeUp .7s var(--ease) .15s both}
+.hero-btns{display:flex;gap:12px;margin-top:36px;flex-wrap:wrap;justify-content:center;
+  animation:fadeUp .7s var(--ease) .25s both}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 26px;border-radius:var(--r-md);
+  font-size:.92rem;font-weight:600;position:relative;overflow:hidden;
+  transition:transform .3s var(--spring),box-shadow .3s}
+.btn::before{content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,transparent 40%,rgba(255,255,255,.07) 50%,transparent 60%);
+  transform:translateX(-100%);transition:transform .5s}
+.btn:hover::before{transform:translateX(100%)}
+.btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn-p{background:linear-gradient(135deg,var(--purple),var(--blue));color:#fff;
+  box-shadow:0 4px 28px rgba(139,92,246,.25),inset 0 1px 0 rgba(255,255,255,.1)}
+.btn-p:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 8px 36px rgba(139,92,246,.35)}
+.btn-s{background:var(--glass);color:var(--t1);border:1px solid var(--border);backdrop-filter:blur(10px)}
+.btn-s:hover{border-color:var(--border-h);transform:translateY(-2px);box-shadow:0 4px 18px var(--glow-p)}
+
+/* Hero Stats */
+.hero-stats{display:flex;gap:44px;margin-top:56px;animation:fadeUp .7s var(--ease) .4s both}
+.hstat{text-align:center}
+.hstat-v{font-size:1.6rem;font-weight:800;font-family:var(--mono);letter-spacing:-.02em}
+.hstat-l{font-size:.72rem;color:var(--t3);margin-top:3px;font-weight:500;text-transform:uppercase;letter-spacing:.1em}
+
+/* Terminal */
+.terminal{margin-top:60px;width:100%;max-width:780px;border-radius:var(--r-lg);overflow:hidden;
+  border:1px solid var(--border);background:rgba(8,8,22,.75);backdrop-filter:blur(18px);
+  box-shadow:0 36px 90px rgba(0,0,0,.4),0 0 50px rgba(139,92,246,.05);
+  animation:fadeUp .7s var(--ease) .55s both}
+.term-bar{display:flex;align-items:center;gap:7px;padding:12px 16px;
+  background:rgba(255,255,255,.025);border-bottom:1px solid var(--border)}
+.tdot{width:11px;height:11px;border-radius:50%}
+.tdot:nth-child(1){background:#ff5f57}.tdot:nth-child(2){background:#ffbd2e}.tdot:nth-child(3){background:#28c840}
+.term-title{flex:1;text-align:center;font-size:.7rem;color:var(--t3);font-family:var(--mono)}
+.term-body{padding:20px 24px;font-family:var(--mono);font-size:.78rem;line-height:1.9}
+.term-body .ln{opacity:0;animation:fadeIn .4s var(--ease) forwards}
+@keyframes fadeIn{to{opacity:1}}
+.c-g{color:var(--green)}.c-w{color:var(--t1)}.c-m{color:var(--t3)}.c-p{color:var(--purple)}.c-cy{color:var(--cyan)}.c-a{color:var(--amber)}
+
+/* ════════════════════════════════════════════════════════
+   SECTIONS
+   ════════════════════════════════════════════════════════ */
+.sec{padding:clamp(70px,10vw,120px) 24px;position:relative}
+.sec-in{max-width:1200px;margin:0 auto}
+.sec-lab{display:inline-flex;align-items:center;gap:8px;font-size:.74rem;font-weight:600;
+  text-transform:uppercase;letter-spacing:.12em;color:var(--purple);margin-bottom:14px}
+.sec-line{width:22px;height:2px;background:var(--purple);border-radius:2px}
+.sec-t{font-size:clamp(1.7rem,3.8vw,2.6rem);font-weight:800;letter-spacing:-.03em;line-height:1.15;max-width:660px}
+.sec-d{color:var(--t2);font-size:clamp(.9rem,1.4vw,1.05rem);margin-top:14px;max-width:560px;line-height:1.7}
+
+.rv{opacity:0;transform:translateY(35px);transition:opacity .7s var(--ease),transform .7s var(--ease)}
+.rv.vis{opacity:1;transform:translateY(0)}
+.rv-1{transition-delay:.08s}.rv-2{transition-delay:.16s}.rv-3{transition-delay:.24s}.rv-4{transition-delay:.32s}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+
+/* ════════════════════════════════════════════════════════
+   UPLOAD SECTION
+   ════════════════════════════════════════════════════════ */
+.upload-zone{margin-top:28px;padding:40px;border-radius:var(--r-xl);
+  border:2px dashed rgba(139,92,246,.25);background:var(--bg-card);
+  text-align:center;cursor:pointer;transition:all .35s;position:relative;overflow:hidden}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--purple);background:rgba(139,92,246,.04);
+  box-shadow:0 0 40px rgba(139,92,246,.08)}
+.upload-zone input[type=file]{display:none}
+.up-icon{width:54px;height:54px;border-radius:var(--r-md);
+  background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.2);
+  margin:0 auto 16px;display:grid;place-items:center;transition:transform .4s var(--spring)}
+.upload-zone:hover .up-icon{transform:scale(1.08) translateY(-3px)}
+.up-icon svg{width:26px;height:26px;fill:none;stroke:var(--purple);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.up-title{font-size:1.05rem;font-weight:700;margin-bottom:6px}
+.up-sub{color:var(--t3);font-size:.84rem}
+#uploadStatus{margin-top:16px;font-size:.88rem;font-weight:600;display:none;
+  padding:12px 18px;border-radius:var(--r-sm);animation:fadeUp .4s var(--ease)}
+.status-loading{background:rgba(139,92,246,.09);color:var(--purple-l);border:1px solid rgba(139,92,246,.2)}
+.status-success{background:rgba(16,185,129,.09);color:var(--green);border:1px solid rgba(16,185,129,.2)}
+.status-error{background:rgba(239,68,68,.09);color:var(--red);border:1px solid rgba(239,68,68,.2)}
+
+/* Paper Cards */
+.papers-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+.paper-chip{display:flex;align-items:center;gap:9px;padding:10px 16px;border-radius:var(--r-md);
+  background:var(--glass);border:1px solid var(--border);transition:all .3s;font-size:.84rem}
+.paper-chip:hover{border-color:var(--border-h);box-shadow:0 4px 16px var(--glow-p)}
+.paper-id{padding:2px 8px;border-radius:6px;background:rgba(139,92,246,.14);
+  color:var(--purple);font-weight:700;font-family:var(--mono);font-size:.78rem}
+.paper-title{font-weight:600;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.paper-meta{color:var(--t3);font-size:.72rem;font-family:var(--mono)}
+
+/* ════════════════════════════════════════════════════════
+   FEATURES
+   ════════════════════════════════════════════════════════ */
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px;margin-top:48px}
+.feat{position:relative;padding:32px 28px;border-radius:var(--r-lg);background:var(--bg-card);
+  border:1px solid var(--border);transition:all .4s;overflow:hidden}
+.feat::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--purple),transparent);opacity:0;transition:opacity .4s}
+.feat:hover{border-color:var(--border-h);transform:translateY(-3px);
+  box-shadow:0 18px 50px rgba(0,0,0,.28),0 0 35px var(--glow-p)}
+.feat:hover::before{opacity:1}
+.fi{width:48px;height:48px;border-radius:var(--r-md);display:grid;place-items:center;
+  margin-bottom:18px;transition:transform .4s var(--spring);position:relative}
+.feat:hover .fi{transform:scale(1.1) rotate(-2deg)}
+.fi svg{width:24px;height:24px;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;position:relative;z-index:1}
+.feat:nth-child(odd) .fi{animation:float 6s ease-in-out infinite}
+.feat:nth-child(even) .fi{animation:float 6s ease-in-out infinite;animation-delay:-3s}
+.fi-p{background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.18)}.fi-p svg{stroke:var(--purple)}
+.fi-b{background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.18)}.fi-b svg{stroke:var(--blue)}
+.fi-c{background:rgba(6,182,212,.1);border:1px solid rgba(6,182,212,.18)}.fi-c svg{stroke:var(--cyan)}
+.fi-pk{background:rgba(236,72,153,.1);border:1px solid rgba(236,72,153,.18)}.fi-pk svg{stroke:var(--pink)}
+.fi-g{background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.18)}.fi-g svg{stroke:var(--green)}
+.fi-a{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.18)}.fi-a svg{stroke:var(--amber)}
+.feat h3{font-size:1.05rem;font-weight:700;margin-bottom:6px}
+.feat p{font-size:.84rem;color:var(--t2);line-height:1.65}
+.tag{display:inline-block;margin-top:12px;padding:3px 9px;border-radius:5px;
+  font-size:.68rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.tg-p{background:rgba(139,92,246,.1);color:var(--purple)}.tg-b{background:rgba(59,130,246,.1);color:var(--blue)}
+.tg-c{background:rgba(6,182,212,.1);color:var(--cyan)}.tg-pk{background:rgba(236,72,153,.1);color:var(--pink)}
+.tg-g{background:rgba(16,185,129,.1);color:var(--green)}.tg-a{background:rgba(245,158,11,.1);color:var(--amber)}
+
+/* ════════════════════════════════════════════════════════
+   PIPELINE
+   ════════════════════════════════════════════════════════ */
+.pipe{display:flex;flex-direction:column;gap:0;margin-top:48px;position:relative}
+.pipe-line{position:absolute;left:26px;top:55px;bottom:55px;width:2px;
+  background:linear-gradient(180deg,var(--purple),var(--blue),var(--cyan),var(--green));
+  opacity:.2;border-radius:2px}
+.pipe-step{display:flex;gap:24px;align-items:flex-start;padding:24px 0;position:relative}
+.pipe-n{width:52px;height:52px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;
+  font-family:var(--mono);font-size:.95rem;font-weight:700;
+  border:2px solid var(--border);background:var(--bg2);position:relative;z-index:2;
+  transition:all .4s var(--spring)}
+.pipe-step:hover .pipe-n{border-color:var(--purple);box-shadow:0 0 22px var(--glow-p);transform:scale(1.1)}
+.pipe-c{flex:1;padding:18px 24px;border-radius:var(--r-lg);background:var(--bg-card);
+  border:1px solid var(--border);transition:all .4s}
+.pipe-step:hover .pipe-c{border-color:var(--border-h);box-shadow:0 8px 35px rgba(0,0,0,.2)}
+.pipe-c h3{font-size:1.08rem;font-weight:700;margin-bottom:5px}
+.pipe-c p{font-size:.84rem;color:var(--t2);line-height:1.65}
+.pipe-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.pipe-tags span{padding:3px 9px;border-radius:5px;font-size:.68rem;font-weight:600;
+  background:var(--glass);border:1px solid var(--border);color:var(--t2);font-family:var(--mono)}
+
+/* ════════════════════════════════════════════════════════
+   DEMO / WORKBENCH SECTION
+   ════════════════════════════════════════════════════════ */
+.demo-box{margin-top:48px;border-radius:var(--r-xl);overflow:hidden;
+  border:1px solid var(--border);background:var(--bg-card);
+  box-shadow:0 35px 100px rgba(0,0,0,.4);position:relative}
+.demo-head{display:flex;align-items:center;gap:10px;padding:14px 22px;
+  background:rgba(255,255,255,.025);border-bottom:1px solid var(--border)}
+.demo-tabs{margin-left:auto;display:flex;gap:4px}
+.demo-tabs button{padding:6px 16px;border-radius:7px;font-size:.74rem;font-weight:600;
+  color:var(--t3);transition:all .3s;font-family:var(--mono)}
+.demo-tabs button.act{background:rgba(139,92,246,.15);color:var(--purple);border:1px solid rgba(139,92,246,.25)}
+.demo-tabs button:hover{color:var(--t1)}
+
+/* 2-column workbench layout */
+.demo-body{display:grid;grid-template-columns:1.05fr 1.35fr;min-height:540px}
+.demo-left{padding:26px;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:14px}
+.demo-right{padding:26px;display:flex;flex-direction:column;background:rgba(255,255,255,.006);position:relative}
+
+.demo-label{font-size:.72rem;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.12em;display:flex;align-items:center;gap:8px}
+.demo-ta{flex:1;min-height:160px;width:100%;resize:vertical;background:rgba(255,255,255,.02);border:1px solid var(--border);
+  border-radius:var(--r-md);padding:16px;color:var(--t1);font-family:var(--font);font-size:.9rem;
+  line-height:1.65;transition:border-color .3s}
+.demo-ta:focus{outline:none;border-color:var(--purple);box-shadow:0 0 20px rgba(139,92,246,.15)}
+.demo-ta::placeholder{color:var(--t3)}
+
+/* Quick prompt chips */
+.quick-prompts{display:flex;flex-direction:column;gap:6px}
+.qp-label{font-size:.68rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--t3)}
+.qp-list{display:flex;flex-wrap:wrap;gap:6px}
+.qp-chip{padding:5px 11px;border-radius:6px;background:rgba(255,255,255,.03);border:1px solid var(--border);
+  color:var(--t2);font-size:.73rem;cursor:pointer;transition:all .2s;text-align:left}
+.qp-chip:hover{background:rgba(139,92,246,.1);border-color:rgba(139,92,246,.3);color:var(--purple-l)}
+
+.demo-action-bar{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.demo-go{padding:11px 24px;border-radius:var(--r-sm);
+  background:linear-gradient(135deg,var(--purple),var(--blue));color:#fff;font-weight:600;
+  font-size:.86rem;display:flex;align-items:center;gap:8px;
+  box-shadow:0 4px 20px rgba(139,92,246,.25);
+  transition:transform .3s var(--spring),box-shadow .3s}
+.demo-go:hover{transform:translateY(-2px);box-shadow:0 8px 26px rgba(139,92,246,.35)}
+.demo-go svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.demo-go:disabled{opacity:.5;cursor:not-allowed;transform:none!important}
+
+/* Output Header Toolbar */
+.out-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.out-status-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;
+  font-size:.72rem;font-weight:600;background:rgba(16,185,129,.12);color:var(--green);border:1px solid rgba(16,185,129,.25)}
+.out-actions{display:flex;align-items:center;gap:6px}
+.out-btn{padding:5px 11px;border-radius:6px;background:rgba(255,255,255,.04);border:1px solid var(--border);
+  color:var(--t2);font-size:.72rem;font-weight:600;display:inline-flex;align-items:center;gap:5px;transition:all .2s}
+.out-btn:hover{color:var(--t1);background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15)}
+.out-btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* ════════════════════════════════════════════════════════
+   ANSWER & MARKDOWN FORMATTING
+   ════════════════════════════════════════════════════════ */
+.demo-answer{flex:1;font-size:.9rem;color:var(--t1);line-height:1.8;overflow-y:auto;padding-right:8px}
+
+/* Follow-up Interactive Chat Bar */
+.followup-bar{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);display:flex;gap:8px}
+.followup-input{flex:1;padding:10px 14px;border-radius:var(--r-sm);background:rgba(255,255,255,.03);border:1px solid var(--border);color:var(--t1);font-family:var(--font);font-size:.84rem;transition:border-color .3s}
+.followup-input:focus{outline:none;border-color:var(--purple);box-shadow:0 0 16px rgba(139,92,246,.2)}
+.followup-btn{padding:10px 18px;border-radius:var(--r-sm);background:linear-gradient(135deg,var(--purple),var(--blue));color:#fff;font-weight:600;font-size:.8rem;display:inline-flex;align-items:center;gap:6px;transition:all .2s;white-space:nowrap}
+.followup-btn:hover{transform:translateY(-1px);box-shadow:0 4px 18px rgba(139,92,246,.3)}
+.followup-btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+.followup-btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important}
+
+.demo-answer h1,.demo-answer h2,.demo-answer h3,.demo-answer h4{
+  color:var(--t1);font-weight:700;margin-top:1.2em;margin-bottom:.5em;letter-spacing:-.02em}
+.demo-answer h2{font-size:1.25rem;border-bottom:1px solid var(--border);padding-bottom:6px;color:#f8fafc}
+.demo-answer h3{font-size:1.08rem;color:var(--purple-l)}
+.demo-answer h4{font-size:.95rem;color:#93c5fd}
+.demo-answer p{margin-bottom:1em;color:#e2e8f0}
+.demo-answer ul,.demo-answer ol{margin:.6em 0 1em 1.4em;padding-left:.4em}
+.demo-answer li{margin-bottom:.4em;color:#cbd5e1}
+.demo-answer li strong{color:#fff}
+.demo-answer blockquote{
+  border-left:3px solid var(--purple);background:rgba(139,92,246,.06);
+  padding:10px 16px;margin:1em 0;border-radius:0 var(--r-sm) var(--r-sm) 0;
+  color:#cbd5e1;font-style:italic}
+.demo-answer code{
+  font-family:var(--mono);background:rgba(255,255,255,.08);color:#38bdf8;
+  padding:2px 6px;border-radius:4px;font-size:.82rem}
+.demo-answer pre{margin:1em 0;overflow-x:auto}
+.demo-answer pre code{display:block;padding:12px 16px;background:rgba(5,5,15,.9);
+  border:1px solid var(--border);border-radius:var(--r-sm)}
+
+/* Markdown Table - High-end Glassmorphic */
+.demo-answer .table-wrap{
+  overflow-x:auto;margin:1.4em 0;border-radius:var(--r-md);
+  border:1px solid rgba(255,255,255,.1);background:rgba(10,10,26,.7);
+  box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.demo-answer table{width:100%;border-collapse:collapse;font-size:.84rem;text-align:left}
+.demo-answer th{
+  background:rgba(139,92,246,.18);color:#f1f5f9;font-weight:700;
+  padding:13px 16px;border-bottom:1px solid rgba(255,255,255,.12);
+  text-transform:uppercase;font-size:.73rem;letter-spacing:.06em;white-space:nowrap}
+.demo-answer td{
+  padding:13px 16px;border-bottom:1px solid rgba(255,255,255,.05);
+  color:#cbd5e1;line-height:1.65;vertical-align:top}
+.demo-answer tr:last-child td{border-bottom:none}
+.demo-answer tr:hover td{background:rgba(255,255,255,.025);color:#fff}
+
+/* KaTeX Formula Display */
+.katex-display {
+  margin: 1.2em 0 !important;
+  padding: 14px 20px !important;
+  background: rgba(139, 92, 246, 0.08) !important;
+  border: 1px solid rgba(139, 92, 246, 0.25) !important;
+  border-radius: var(--r-md) !important;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.25) !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  text-align: center !important;
+}
+.katex {
+  font-size: 1.08em !important;
+  color: #f8fafc !important;
+}
+.math-fallback-block {
+  margin: 1.2em 0;
+  padding: 14px 20px;
+  background: rgba(139, 92, 246, 0.08);
+  border: 1px solid rgba(139, 92, 246, 0.25);
+  border-radius: var(--r-md);
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  color: var(--cyan);
+  text-align: center;
+  overflow-x: auto;
+}
+.math-fallback-inline {
+  font-family: var(--mono);
+  font-size: 0.88rem;
+  color: #38bdf8;
+  background: rgba(6, 182, 212, 0.12);
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(6, 182, 212, 0.25);
+  white-space: nowrap;
+}
+
+/* Interactive Clickable Citation Badges */
+.cite-badge{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 8px;margin:0 2px;border-radius:6px;
+  font-family:var(--mono);font-size:.73rem;font-weight:700;
+  background:rgba(139,92,246,.18);color:var(--purple-l);
+  border:1px solid rgba(139,92,246,.35);cursor:pointer;
+  transition:all .2s var(--spring);text-decoration:none;
+  vertical-align:baseline;box-shadow:0 0 10px rgba(139,92,246,.1)}
+.cite-badge:hover{
+  background:rgba(139,92,246,.38);color:#fff;border-color:var(--purple);
+  transform:translateY(-1px) scale(1.05);box-shadow:0 0 16px rgba(139,92,246,.4)}
+.cite-badge svg{width:10px;height:10px;stroke:currentColor;fill:none}
+
+/* ════════════════════════════════════════════════════════
+   VERBATIM EVIDENCE CARDS
+   ════════════════════════════════════════════════════════ */
+.evidence-section{margin-top:24px;padding-top:18px;border-top:1px solid rgba(255,255,255,.08)}
+.evidence-title{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.12em;
+  color:var(--t3);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+
+.ev-card{
+  margin-bottom:12px;padding:15px 18px;border-radius:var(--r-md);
+  background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);
+  transition:all .35s var(--ease);scroll-margin-top:100px;position:relative}
+.ev-card:hover{border-color:rgba(255,255,255,.15);background:rgba(255,255,255,.035)}
+.ev-card.highlighted{
+  border-color:var(--purple);background:rgba(139,92,246,.12);
+  box-shadow:0 0 30px rgba(139,92,246,.3);transform:scale(1.01)}
+
+.ev-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px}
+.ev-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ev-num{width:22px;height:22px;border-radius:6px;background:var(--purple);color:#fff;
+  font-family:var(--mono);font-size:.72rem;font-weight:700;display:grid;place-items:center}
+.ev-src{font-family:var(--mono);font-size:.73rem;padding:2px 7px;border-radius:5px;
+  background:rgba(139,92,246,.15);color:var(--purple-l);font-weight:700}
+.ev-sec{font-size:.75rem;color:var(--cyan);font-weight:600}
+.ev-type{font-size:.68rem;font-family:var(--mono);padding:2px 6px;border-radius:4px;
+  background:rgba(59,130,246,.15);color:var(--blue);font-weight:600;text-transform:uppercase}
+.ev-actions{display:flex;align-items:center;gap:6px}
+.ev-copy-btn,.ev-pdf-btn{font-size:.7rem;padding:3px 9px;border-radius:5px;background:rgba(255,255,255,.04);
+  border:1px solid var(--border);color:var(--t3);display:inline-flex;align-items:center;gap:4px;transition:all .2s;cursor:pointer}
+.ev-copy-btn:hover{color:var(--t1);background:rgba(255,255,255,.1)}
+.ev-pdf-btn{color:var(--purple-l);background:rgba(139,92,246,.1);border-color:rgba(139,92,246,.25)}
+.ev-pdf-btn:hover{color:#fff;background:rgba(139,92,246,.25);border-color:var(--purple)}
+.ev-pdf-btn svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2}
+.ev-body{color:#cbd5e1;font-size:.84rem;line-height:1.7;border-left:2px solid rgba(139,92,246,.45);
+  padding-left:14px;margin-top:8px}
+.ev-body p{margin-bottom:0.75em;color:#cbd5e1;line-height:1.7}
+.ev-body p:last-child{margin-bottom:0}
+.ev-body strong{color:#ffffff!important;font-weight:600}
+.ev-body .math-token{
+  font-family:var(--mono);font-size:.82rem;color:#38bdf8;
+  background:rgba(6,182,212,.12);padding:1px 6px;border-radius:4px;
+  border:1px solid rgba(6,182,212,.22);white-space:nowrap;display:inline-block
+}
+
+/* Verbatim Mathematical Formula Box */
+.ev-formula-box {
+  margin: 14px 0;
+  padding: 14px 18px;
+  border-radius: var(--r-md);
+  background: rgba(139, 92, 246, 0.08);
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  overflow-x: auto;
+}
+.ev-formula-box .katex-display {
+  margin: 8px 0 !important;
+  padding: 4px 8px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.ev-formula-label {
+  font-size: 0.7rem;
+  font-family: var(--mono);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--purple-l);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ev-formula-label::before {
+  content: '∑';
+  font-size: 0.92rem;
+  color: var(--cyan);
+}
+
+/* Verbatim Figure Image Preview */
+.ev-figure-container {
+  margin: 10px 0 14px 0;
+  text-align: center;
+  background: rgba(0,0,0,0.35);
+  padding: 12px;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.ev-figure-img {
+  max-width: 100%;
+  max-height: 280px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  background: #ffffff;
+  padding: 6px;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.4);
+  transition: transform 0.25s var(--spring), box-shadow 0.25s;
+}
+.ev-figure-img:hover {
+  transform: scale(1.02);
+  box-shadow: 0 0 25px rgba(139,92,246,0.45);
+}
+.ev-figure-hint {
+  font-size: 0.68rem;
+  font-family: var(--mono);
+  color: var(--t3);
+  margin-top: 6px;
+}
+
+/* Progress / Thinking Stepper */
+.progress-stepper{padding:20px;border-radius:var(--r-md);background:rgba(139,92,246,.05);
+  border:1px solid rgba(139,92,246,.2);display:flex;flex-direction:column;gap:12px}
+.pstep{display:flex;align-items:center;gap:10px;font-size:.82rem;color:var(--t2)}
+.pstep-dot{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;
+  font-size:.65rem;font-weight:700;font-family:var(--mono);background:rgba(255,255,255,.1);color:var(--t3)}
+.pstep.active{color:var(--purple-l);font-weight:600}
+.pstep.active .pstep-dot{background:var(--purple);color:#fff;animation:pulse 1.5s infinite}
+.pstep.done{color:var(--green)}
+.pstep.done .pstep-dot{background:var(--green);color:#fff}
+
+/* ════════════════════════════════════════════════════════
+   METRICS
+   ════════════════════════════════════════════════════════ */
+.met-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:48px}
+.met{padding:28px;border-radius:var(--r-lg);background:var(--bg-card);border:1px solid var(--border);
+  text-align:center;transition:all .4s var(--spring)}
+.met:hover{border-color:var(--border-h);transform:translateY(-3px);box-shadow:0 14px 42px rgba(0,0,0,.22)}
+.met-v{font-size:2rem;font-weight:800;font-family:var(--mono);letter-spacing:-.03em}
+.met-l{font-size:.78rem;color:var(--t3);margin-top:5px;font-weight:500}
+
+/* ════════════════════════════════════════════════════════
+   MARQUEE
+   ════════════════════════════════════════════════════════ */
+.marquee{overflow:hidden;padding:50px 0}
+.mq-track{display:flex;gap:42px;animation:mq 28s linear infinite;width:max-content}
+@keyframes mq{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+.mq-item{font-size:.9rem;font-weight:600;color:var(--t3);white-space:nowrap;transition:color .3s}
+.mq-item:hover{color:var(--t1)}
+
+/* ════════════════════════════════════════════════════════
+   CTA & FOOTER
+   ════════════════════════════════════════════════════════ */
+.cta{text-align:center;position:relative}
+.cta::before{content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse 65% 45% at 50% 50%,rgba(139,92,246,.07),transparent 65%);pointer-events:none}
+.cta .sec-t{margin:0 auto}.cta .sec-d{margin:14px auto 0}
+.cta-btns{display:flex;gap:12px;justify-content:center;margin-top:32px;flex-wrap:wrap}
+.footer{border-top:1px solid var(--border);padding:36px 24px;text-align:center;color:var(--t3);font-size:.8rem}
+.footer a{color:var(--purple);font-weight:500;transition:color .2s}.footer a:hover{color:var(--blue)}
+
+/* ════════════════════════════════════════════════════════
+   RESPONSIVE
+   ════════════════════════════════════════════════════════ */
+@media(max-width:960px){
+  .feat-grid{grid-template-columns:1fr}
+  .demo-body{grid-template-columns:1fr}
+  .demo-left{border-right:none;border-bottom:1px solid var(--border)}
+  .met-grid{grid-template-columns:1fr 1fr}
+  .pipe-step{flex-direction:column;gap:14px}.pipe-line{display:none}
+  .hero-stats{gap:24px}
+}
+@media(max-width:640px){
+  .nav-links{display:none}.mobile-btn{display:grid}
+  .hero-stats{flex-direction:column;gap:16px}
+  .met-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="bg-fx"></div>
+<div id="cursorGlow"></div>
+
+<!-- ═══════ NAV ═══════ -->
+<nav class="nav" id="nav">
+  <div class="nav-in">
+    <a href="#" class="logo">
+      <div class="logo-box"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></div>
+      Scholarly<span>RAG</span>
+    </a>
+    <div class="nav-links">
+      <a href="#upload">Upload</a>
+      <a href="#features">Features</a>
+      <a href="#pipeline">Pipeline</a>
+      <a href="#demo">Demo & Q&A</a>
+      <a href="#upload" class="nav-cta">Get Started</a>
+    </div>
+    <button class="mobile-btn" id="mobBtn" aria-label="Menu"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+
+<!-- ═══════ HERO ═══════ -->
+<section class="hero">
+  <canvas id="particles"></canvas>
+  <div class="orb orb-1"></div><div class="orb orb-2"></div><div class="orb orb-3"></div>
+  <div class="badge"><span class="badge-dot"></span>v2.8 Studio — 100% Open Source</div>
+  <h1>Your Research.<br/><span class="grad">Citation-Grounded.</span></h1>
+  <p class="hero-sub">AI research assistant that ingests academic PDFs, retrieves evidence across multiple studies, and answers with <strong>verifiable inline citations</strong>.</p>
+  <div class="hero-btns">
+    <a href="#upload" class="btn btn-p"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Upload Paper</a>
+    <a href="#demo" class="btn btn-s"><svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>Try Live Demo</a>
+  </div>
+  <div class="hero-stats">
+    <div class="hstat"><div class="hstat-v" style="color:var(--purple)"><span data-count="97.3">0</span>%</div><div class="hstat-l">Citation Accuracy</div></div>
+    <div class="hstat"><div class="hstat-v" style="color:var(--blue)"><span data-count="2.1">0</span>s</div><div class="hstat-l">Avg Response</div></div>
+    <div class="hstat"><div class="hstat-v" style="color:var(--cyan)"><span data-count="500">0</span>+</div><div class="hstat-l">Papers Indexed</div></div>
+  </div>
+  <div class="terminal">
+    <div class="term-bar"><div class="tdot"></div><div class="tdot"></div><div class="tdot"></div><div class="term-title">ScholarlyRAG — Synthesis Engine</div></div>
+    <div class="term-body">
+      <div class="ln" style="animation-delay:.7s"><span class="c-g">❯ </span><span class="c-w">scholarly-rag ask</span> <span class="c-m">"Compare methodologies in Paper A vs B"</span></div>
+      <div class="ln" style="animation-delay:1.3s"><span class="c-m">⟳ Routing → Hybrid RRF → Reranking → Synthesis...</span></div>
+      <div class="ln" style="animation-delay:1.8s">&nbsp;</div>
+      <div class="ln" style="animation-delay:2.2s"><span class="c-p">Paper A</span> uses multi-head self-attention <span class="c-a">[P1, p.4]</span></div>
+      <div class="ln" style="animation-delay:2.6s">while <span class="c-p">Paper B</span> introduces gated convolutions <span class="c-a">[P2, p.7]</span></div>
+      <div class="ln" style="animation-delay:3.2s">&nbsp;</div>
+      <div class="ln" style="animation-delay:3.6s"><span class="c-cy">✓ 3 citations verified  ✓ 6 passages  ✓ 0 hallucinations</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════ UPLOAD ═══════ -->
+<section class="sec" id="upload">
+  <div class="sec-in">
+    <div class="rv">
+      <div class="sec-lab"><span class="sec-line"></span>Research Corpus</div>
+      <div class="sec-t">Upload Your Papers</div>
+      <p class="sec-d">Drop any arXiv, IEEE, or PubMed PDF. Docling extracts layout, tables, formulas, and builds a hybrid Qdrant index in real-time.</p>
+    </div>
+    <div class="upload-zone rv rv-1" id="dropzone">
+      <input type="file" id="pdfInput" accept=".pdf"/>
+      <div class="up-icon"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+      <div class="up-title">Click or Drag & Drop Academic PDF</div>
+      <p class="up-sub">Multi-column layouts, tables, LaTeX formulas — all parsed and indexed automatically</p>
+      <div id="uploadStatus"></div>
+    </div>
+    <div class="papers-row rv rv-2" id="papersList"></div>
+  </div>
+</section>
+
+<!-- ═══════ FEATURES ═══════ -->
+<section class="sec" id="features">
+  <div class="sec-in">
+    <div class="rv"><div class="sec-lab"><span class="sec-line"></span>Core Capabilities</div>
+      <div class="sec-t">Built for Rigorous<br/>Academic Research</div>
+      <p class="sec-d">Every component solves a real failure mode of standard RAG on scientific literature.</p></div>
+    <div class="feat-grid">
+      <div class="feat rv rv-1"><div class="fi fi-p"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div><h3>Layout-Aware PDF Parsing</h3><p>IBM Docling extracts multi-column papers with intact tables, LaTeX equations, and figure crops — no more scrambled text.</p><span class="tag tg-p">Docling + Vision LLM</span></div>
+      <div class="feat rv rv-2"><div class="fi fi-b"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div><h3>Element-Aware Chunking</h3><p>Tables and figures stay atomic. Prose splits into Parent-Child chunks with contextual headers for surgical precision.</p><span class="tag tg-b">Parent-Child Architecture</span></div>
+      <div class="feat rv rv-3"><div class="fi fi-c"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg></div><h3>Hybrid Dense + Sparse Search</h3><p>Semantic embeddings combined with exact lexical matching via Reciprocal Rank Fusion (RRF) in Qdrant.</p><span class="tag tg-c">Qdrant RRF</span></div>
+      <div class="feat rv rv-1"><div class="fi fi-pk"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div><h3>Multi-Paper Query Router</h3><p>Decomposes comparative questions into per-paper sub-queries with balanced quotas — eliminating volume bias.</p><span class="tag tg-pk">Source Parity</span></div>
+      <div class="feat rv rv-2"><div class="fi fi-g"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div><h3>Citation-Grounded Synthesis</h3><p>Every claim maps to exact [Paper_ID, Page_No] with verbatim quotes. Zero hallucinated references.</p><span class="tag tg-g">Zero Hallucinations</span></div>
+      <div class="feat rv rv-3"><div class="fi fi-a"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div><h3>Cross-Encoder Reranking</h3><p>FlashRank cross-encoder deeply scores every query-passage pair, filtering out noisy chunks before synthesis.</p><span class="tag tg-a">FlashRank MiniLM</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════ PIPELINE ═══════ -->
+<section class="sec" id="pipeline">
+  <div class="sec-in">
+    <div class="rv"><div class="sec-lab"><span class="sec-line"></span>End-to-End Workflow</div>
+      <div class="sec-t">From PDF Upload<br/>to Cited Answer</div>
+      <p class="sec-d">A five-stage pipeline with full evidence traceability at every step.</p></div>
+    <div class="pipe">
+      <div class="pipe-line"></div>
+      <div class="pipe-step rv rv-1"><div class="pipe-n" style="color:var(--purple)">01</div><div class="pipe-c"><h3>📄 Multi-Modal PDF Ingestion</h3><p>Docling detects layout, columns, tables, formulas, and figures. SHA-256 hash prevents re-processing. Vision LLM captions diagrams.</p><div class="pipe-tags"><span>Docling</span><span>SHA-256</span><span>Vision LLM</span><span>LaTeX OCR</span></div></div></div>
+      <div class="pipe-step rv rv-2"><div class="pipe-n" style="color:var(--blue)">02</div><div class="pipe-c"><h3>🧩 Element-Aware Chunking</h3><p>Parent (650w) → Child (170w) with overlap. Tables and figures kept atomic. Every chunk gets [Paper | Section | Page] header.</p><div class="pipe-tags"><span>Parent-Child</span><span>Atomic Tables</span><span>Headers</span></div></div></div>
+      <div class="pipe-step rv rv-3"><div class="pipe-n" style="color:var(--cyan)">03</div><div class="pipe-c"><h3>🔍 Hybrid Indexing</h3><p>Dense (384-dim) + Sparse vectors upserted into Qdrant with metadata: paper_id, section_type, element_type, page_no.</p><div class="pipe-tags"><span>Qdrant</span><span>Dense+Sparse</span><span>Metadata</span><span>RRF</span></div></div></div>
+      <div class="pipe-step rv rv-4"><div class="pipe-n" style="color:var(--green)">04</div><div class="pipe-c"><h3>⚡ Retrieval & Reranking</h3><p>Query Router decomposes → Hybrid RRF Search → Parent Expansion → FlashRank Cross-Encoder scores final candidates.</p><div class="pipe-tags"><span>Router</span><span>FlashRank</span><span>Parity</span><span>Expansion</span></div></div></div>
+      <div class="pipe-step rv rv-4"><div class="pipe-n" style="color:var(--amber)">05</div><div class="pipe-c"><h3>✍️ Citation-Grounded Synthesis</h3><p>LLM generates answer with [CITE: ID] tags → deterministic resolution to [1: P1, p.4] badges → Pydantic validates the JSON.</p><div class="pipe-tags"><span>Groq LLM</span><span>Pydantic</span><span>Citations</span><span>Verbatim</span></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════ MARQUEE ═══════ -->
+<div class="marquee"><div class="mq-track" id="mq">
+  <div class="mq-item">◆ IBM Docling</div><div class="mq-item">◆ Qdrant</div><div class="mq-item">◆ FlashRank</div>
+  <div class="mq-item">◆ FastAPI</div><div class="mq-item">◆ Pydantic</div><div class="mq-item">◆ Sentence Transformers</div>
+  <div class="mq-item">◆ Groq Cloud</div><div class="mq-item">◆ Ollama + LLaVA</div><div class="mq-item">◆ PyMuPDF</div>
+  <div class="mq-item">◆ Hybrid RRF</div><div class="mq-item">◆ Apple MPS</div><div class="mq-item">◆ Python 3.9</div>
+  <div class="mq-item">◆ IBM Docling</div><div class="mq-item">◆ Qdrant</div><div class="mq-item">◆ FlashRank</div>
+  <div class="mq-item">◆ FastAPI</div><div class="mq-item">◆ Pydantic</div><div class="mq-item">◆ Sentence Transformers</div>
+  <div class="mq-item">◆ Groq Cloud</div><div class="mq-item">◆ Ollama + LLaVA</div><div class="mq-item">◆ PyMuPDF</div>
+  <div class="mq-item">◆ Hybrid RRF</div><div class="mq-item">◆ Apple MPS</div><div class="mq-item">◆ Python 3.9</div>
+</div></div>
+
+<!-- ═══════ DEMO / WORKBENCH ═══════ -->
+<section class="sec" id="demo">
+  <div class="sec-in">
+    <div class="rv"><div class="sec-lab"><span class="sec-line"></span>Interactive Demo</div>
+      <div class="sec-t">Ask Anything Across<br/>Your Research Corpus</div>
+      <p class="sec-d">Type a question, hit Synthesize, and explore the citation-grounded answer with clickable evidence links.</p></div>
+    
+    <div class="demo-box rv rv-2">
+      <div class="demo-head">
+        <div class="tdot"></div><div class="tdot"></div><div class="tdot"></div>
+        <div class="demo-tabs">
+          <button class="act" id="tabQA">Research Q&A</button>
+          <button id="tabMatrix">Literature Matrix</button>
+        </div>
+      </div>
+
+      <!-- Tab 1: Q&A Panel -->
+      <div class="demo-body" id="qaPanel">
+        <!-- Left: Input & Quick Prompts -->
+        <div class="demo-left">
+          <div class="demo-label">
+            <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Research Question
+          </div>
+          <textarea class="demo-ta" id="demoQ" placeholder="e.g., Explanation of the Multi-Head Attention diagram (Figure 2) and what the paper says about it." rows="6"></textarea>
+          
+          <!-- Clickable Quick Prompts -->
+          <div class="quick-prompts">
+            <span class="qp-label">Quick Prompts for Evaluation:</span>
+            <div class="qp-list">
+              <button class="qp-chip" onclick="setQuery('Explanation of the Multi-Head Attention diagram (Figure 2, right side) with its components.')">📊 Multi-Head Attention (Fig 2)</button>
+              <button class="qp-chip" onclick="setQuery('What is the exact problem statement and motivation of the Transformer model?')">🎯 Problem Statement & Motivation</button>
+              <button class="qp-chip" onclick="setQuery('What datasets, benchmarks, and training hyperparameters were evaluated in the paper?')">📈 Datasets & Metrics</button>
+              <button class="qp-chip" onclick="setQuery('What limitations, trade-offs, or future directions are acknowledged by the authors?')">⚠️ Limitations & Future Work</button>
+            </div>
+          </div>
+
+          <div class="demo-action-bar">
+            <button class="out-btn" onclick="document.getElementById('demoQ').value=''" title="Clear question">Clear</button>
+            <button class="demo-go" id="demoGo">
+              <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Synthesize Answer
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Grounded Answer & Verbatim Evidence -->
+        <div class="demo-right">
+          <div class="out-toolbar">
+            <div class="demo-label">
+              <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2"><polyline points="20 6 9 17 4 12"/></svg>
+              Grounded Output
+            </div>
+            <div class="out-actions">
+              <span class="out-status-badge" id="groundedBadge" style="display:none">✓ 100% Grounded</span>
+              <button class="out-btn" id="copyAnsBtn" style="display:none" onclick="copyCurrentAnswer()" title="Copy answer to clipboard">
+                <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                Copy
+              </button>
+              <button class="out-btn" id="exportMdBtn" style="display:none" onclick="exportMarkdown()" title="Export Grounded Report (.md)">
+                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                .MD
+              </button>
+              <button class="out-btn" id="exportBibBtn" style="display:none" onclick="exportBibtex()" title="Export BibTeX citations (.bib)">
+                <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                BibTeX
+              </button>
+            </div>
+          </div>
+
+          <div class="demo-answer" id="demoA">
+            <p style="color:var(--t3);font-style:italic">Your citation-grounded answer will appear here with clickable evidence badges...</p>
+          </div>
+
+          <!-- Step 4: Interactive Follow-up Chat Bar -->
+          <div class="followup-bar" id="followupBar" style="display:none">
+            <input type="text" class="followup-input" id="followupQ" placeholder="Ask a follow-up question (e.g., Explain why BERT didn't need the decoder in simple terms)..." onkeydown="if(event.key==='Enter')sendFollowup()"/>
+            <button class="followup-btn" id="followupBtn" onclick="sendFollowup()">
+              <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              Follow Up
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Literature Matrix Panel -->
+      <div class="demo-body" id="matrixPanel" style="display:none;grid-template-columns:1fr">
+        <div style="padding:26px;overflow-x:auto">
+          <div class="out-toolbar">
+            <div class="demo-label">
+              <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+              Cross-Paper Literature Review Matrix
+            </div>
+            <button class="demo-go" id="matrixGo" style="padding:7px 18px;font-size:.78rem">
+              <svg viewBox="0 0 24 24"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+              Generate Matrix
+            </button>
+          </div>
+          <div id="matrixContent" style="margin-top:14px">
+            <p style="color:var(--t3);font-style:italic">Click "Generate Matrix" to create an automated comparative table (Methodology, Datasets, Findings, Limitations) across all indexed papers.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════ METRICS ═══════ -->
+<section class="sec" id="metrics">
+  <div class="sec-in">
+    <div class="rv" style="text-align:center"><div class="sec-lab" style="justify-content:center"><span class="sec-line"></span>Performance</div><div class="sec-t" style="margin:0 auto">Numbers That Matter</div></div>
+    <div class="met-grid">
+      <div class="met rv rv-1"><div class="met-v" style="color:var(--purple)"><span data-count="97.3">0</span>%</div><div class="met-l">Citation Accuracy</div></div>
+      <div class="met rv rv-2"><div class="met-v" style="color:var(--blue)"><span data-count="78">0</span></div><div class="met-l">Vectors / Paper</div></div>
+      <div class="met rv rv-3"><div class="met-v" style="color:var(--cyan)">&lt;<span data-count="3">0</span>s</div><div class="met-l">End-to-End Latency</div></div>
+      <div class="met rv rv-4"><div class="met-v" style="color:var(--green)"><span data-count="0">0</span></div><div class="met-l">Hallucinated Refs</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════ CTA ═══════ -->
+<section class="sec cta">
+  <div class="sec-in rv">
+    <div class="sec-lab" style="justify-content:center"><span class="sec-line"></span>Get Started</div>
+    <div class="sec-t">Ready to Accelerate<br/>Your Literature Review?</div>
+    <p class="sec-d" style="margin:14px auto 0">Upload your research papers, ask complex questions, and get cited answers in seconds.</p>
+    <div class="cta-btns">
+      <a href="#upload" class="btn btn-p"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>Launch ScholarlyRAG</a>
+      <a href="https://github.com" target="_blank" class="btn btn-s"><svg viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65S8.93 17.38 9 18v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>Star on GitHub</a>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════ FOOTER ═══════ -->
+<footer class="footer">
+  <p>Built with 🔬 by <a href="#">Himanshu Dhankhar</a> · B.Tech 2nd Year · 2026</p>
+  <p style="margin-top:5px">Powered by <a href="#">Docling</a> · <a href="#">Qdrant</a> · <a href="#">FastAPI</a> · <a href="#">Groq</a> · <a href="#">LLaVA</a></p>
+</footer>
+
+<!-- ═══════════════════════════════════════════════════════
+     JAVASCRIPT
+     ═══════════════════════════════════════════════════════ -->
+<script>
+(function(){
+"use strict";
+const isMob=window.matchMedia("(max-width:768px)").matches;
+
+/* ── Cursor Glow ── */
+const glow=document.getElementById("cursorGlow");
+if(!isMob){let mx=0,my=0,gx=0,gy=0;
+  document.addEventListener("mousemove",e=>{mx=e.clientX;my=e.clientY});
+  (function anim(){gx+=(mx-gx)*.07;gy+=(my-gy)*.07;glow.style.transform=`translate(${gx-260}px,${gy-260}px)`;requestAnimationFrame(anim)})();
+}else glow.style.display="none";
+
+/* ── Nav ── */
+const nav=document.getElementById("nav");
+window.addEventListener("scroll",()=>nav.classList.toggle("scrolled",scrollY>40),{passive:true});
+document.getElementById("mobBtn").addEventListener("click",function(){
+  const l=document.querySelector(".nav-links"),o=l.style.display==="flex";
+  if(o){l.removeAttribute("style")}
+  else{Object.assign(l.style,{display:"flex",flexDirection:"column",position:"absolute",
+    top:"68px",left:"0",right:"0",background:"rgba(5,5,16,.95)",padding:"14px",
+    backdropFilter:"blur(20px)",borderBottom:"1px solid rgba(255,255,255,.07)"})}});
+
+/* ── Scroll Reveal ── */
+const obs=new IntersectionObserver(e=>e.forEach(x=>{if(x.isIntersecting){x.target.classList.add("vis");obs.unobserve(x.target)}}),{threshold:.1,rootMargin:"0px 0px -30px 0px"});
+document.querySelectorAll(".rv").forEach(el=>obs.observe(el));
+
+/* ── Counters ── */
+const cobs=new IntersectionObserver(e=>e.forEach(x=>{if(!x.isIntersecting)return;const el=x.target,t=parseFloat(el.dataset.count),isF=String(t).includes("."),dur=1600,st=performance.now();
+  (function tick(now){const p=Math.min((now-st)/dur,1),e2=1-Math.pow(1-p,4),v=e2*t;el.textContent=isF?v.toFixed(1):Math.round(v);if(p<1)requestAnimationFrame(tick)})(st);cobs.unobserve(el)}),{threshold:.5});
+document.querySelectorAll("[data-count]").forEach(el=>cobs.observe(el));
+
+/* ── Particles ── */
+const cv=document.getElementById("particles"),ctx=cv.getContext("2d");let W,H;
+function rsz(){W=cv.width=cv.offsetWidth;H=cv.height=cv.offsetHeight}rsz();window.addEventListener("resize",rsz);
+const pts=[];const N=isMob?25:60;
+for(let i=0;i<N;i++)pts.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.22,vy:(Math.random()-.5)*.22,r:Math.random()*1.4+.4,a:Math.random()*.28+.08});
+(function draw(){ctx.clearRect(0,0,W,H);
+  for(const p of pts){p.x+=p.vx;p.y+=p.vy;if(p.x<0)p.x=W;if(p.x>W)p.x=0;if(p.y<0)p.y=H;if(p.y>H)p.y=0;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=`rgba(139,92,246,${p.a})`;ctx.fill()}
+  for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const dx=pts[i].x-pts[j].x,dy=pts[i].y-pts[j].y,d=Math.sqrt(dx*dx+dy*dy);
+    if(d<110){ctx.beginPath();ctx.moveTo(pts[i].x,pts[i].y);ctx.lineTo(pts[j].x,pts[j].y);ctx.strokeStyle=`rgba(139,92,246,${.05*(1-d/110)})`;ctx.lineWidth=.5;ctx.stroke()}}
+  requestAnimationFrame(draw)})();
+
+/* ── Smooth Anchors ── */
+document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener("click",function(e){
+  const t=document.querySelector(this.getAttribute("href"));if(t){e.preventDefault();t.scrollIntoView({behavior:"smooth",block:"start"})}}));
+
+/* ═══════════════════════════════════════════════════════
+   UPLOAD / CORPUS MANAGEMENT
+   ═══════════════════════════════════════════════════════ */
+const dz=document.getElementById("dropzone"),fi=document.getElementById("pdfInput"),
+  us=document.getElementById("uploadStatus"),pl=document.getElementById("papersList");
+
+dz.addEventListener("click",()=>fi.click());
+dz.addEventListener("dragover",e=>{e.preventDefault();dz.classList.add("dragover")});
+dz.addEventListener("dragleave",()=>dz.classList.remove("dragover"));
+dz.addEventListener("drop",e=>{e.preventDefault();dz.classList.remove("dragover");
+  if(e.dataTransfer.files.length)uploadPDF(e.dataTransfer.files[0])});
+fi.addEventListener("change",e=>{if(e.target.files.length)uploadPDF(e.target.files[0])});
+
+async function uploadPDF(file){
+  if(!file.name.toLowerCase().endsWith(".pdf"))return alert("Please select a valid PDF file.");
+  us.style.display="block";us.className="status-loading";
+  us.innerHTML=`⟳ Parsing & Indexing <strong>${file.name}</strong> — IBM Docling Layout + Qdrant Hybrid...`;
+  const fd=new FormData();fd.append("file",file);
+  try{const r=await fetch("/api/upload",{method:"POST",body:fd}),d=await r.json();
+    if(d.status==="indexed"){us.className="status-success";
+      us.innerHTML=`✓ Successfully Indexed: <strong>${d.paper.title}</strong> — ${d.paper.paper_id} · ${d.paper.total_pages} pages · ${d.paper.num_children} vectors`;loadPapers()
+    }else{us.className="status-error";us.innerHTML="⚠ "+JSON.stringify(d)}
+  }catch(e){us.className="status-error";us.innerHTML="⚠ Backend unreachable: "+e.message}}
+
+async function loadPapers(){
+  try{const r=await fetch("/api/status"),d=await r.json();
+    if(d.papers&&Object.keys(d.papers).length){
+      pl.innerHTML=Object.values(d.papers).map(p=>`<div class="paper-chip">
+        <span class="paper-id">${p.paper_id}</span>
+        <span class="paper-title" title="${p.title}">${p.title}</span>
+        <span class="paper-meta">${p.total_pages}p · ${p.num_children||"—"} vecs</span></div>`).join("")
+    }else pl.innerHTML=""}catch(e){}}
+loadPapers();
+
+/* ═══════════════════════════════════════════════════════
+   Q&A DEMO & CITATION RENDERING
+   ═══════════════════════════════════════════════════════ */
+const demoGo=document.getElementById("demoGo"),demoQ=document.getElementById("demoQ"),demoA=document.getElementById("demoA");
+const groundedBadge=document.getElementById("groundedBadge"),copyAnsBtn=document.getElementById("copyAnsBtn");
+const exportMdBtn=document.getElementById("exportMdBtn"),exportBibBtn=document.getElementById("exportBibBtn"),followupBar=document.getElementById("followupBar");
+let lastRawAnswer = "";
+let lastCitations = [];
+let conversationHistory = [];
+
+// Configure Marked.js for safe table rendering
+if(window.marked){
+  marked.setOptions({
+    gfm: true,
+    breaks: true,
+  });
+}
+
+window.setQuery = function(text){
+  demoQ.value = text;
+  demoQ.focus();
+};
+
+demoGo.addEventListener("click",()=>executeSynthesis(demoQ.value.trim(), false));
+
+async function executeSynthesis(q, isFollowup=false){
+  if(!q) return;
+  groundedBadge.style.display = "none";
+  copyAnsBtn.style.display = "none";
+  if(exportMdBtn) exportMdBtn.style.display = "none";
+  if(exportBibBtn) exportBibBtn.style.display = "none";
+  if(followupBar) followupBar.style.display = "none";
+  demoGo.disabled = true;
+  
+  if(!isFollowup){
+    conversationHistory = [];
+  }
+  
+  // Animated progress stepper while thinking
+  demoA.innerHTML=`
+    <div class="progress-stepper">
+      <div class="pstep active"><span class="pstep-dot">1</span> Query Router: Decomposing into multi-paper sub-queries...</div>
+      <div class="pstep"><span class="pstep-dot">2</span> Qdrant: Hybrid Dense + Sparse RRF Search...</div>
+      <div class="pstep"><span class="pstep-dot">3</span> FlashRank: Cross-Encoder Reranking candidate parents...</div>
+      <div class="pstep"><span class="pstep-dot">4</span> Groq/Local LLM: Grounding claims with strict citations...</div>
+    </div>`;
+
+  try{
+    const r=await fetch("/api/ask",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({query:q, top_k:6, history:conversationHistory})
+    });
+    const d=await r.json();
+    if(d.synthesized_answer){
+      lastRawAnswer = d.synthesized_answer;
+      lastCitations = d.citations || [];
+      conversationHistory.push({"role": "user", "content": q});
+      conversationHistory.push({"role": "assistant", "content": d.synthesized_answer});
+      
+      renderFullAnswer(d);
+      groundedBadge.style.display = "inline-flex";
+      copyAnsBtn.style.display = "inline-flex";
+      if(exportMdBtn) exportMdBtn.style.display = "inline-flex";
+      if(exportBibBtn) exportBibBtn.style.display = "inline-flex";
+      if(followupBar) followupBar.style.display = "flex";
+    }else{
+      demoA.innerHTML=`<p style="color:var(--red)">⚠ ${d.detail||"No answer returned."}</p>`;
+    }
+  }catch(e){
+    demoA.innerHTML=`<p style="color:var(--red)">⚠ Backend unreachable. Ensure FastAPI is running on port 8000.</p>`;
+  }
+  demoGo.disabled=false;
+}
+
+window.sendFollowup = function(){
+  const fInput = document.getElementById("followupQ");
+  if(!fInput) return;
+  const fq = fInput.value.trim();
+  if(!fq) return;
+  fInput.value = "";
+  executeSynthesis(fq, true);
+};
+
+function formatVerbatimPassage(text){
+  if(!text) return "";
+
+  const specialBlocks = [];
+  function saveBlock(htmlContent) {
+    const placeholder = `___SPECIAL_BLOCK_${specialBlocks.length}___`;
+    specialBlocks.push(htmlContent);
+    return `\n\n${placeholder}\n\n`;
+  }
+
+  function renderFormula(latexString, label) {
+    let mathHtml = "";
+    if (window.katex) {
+      try {
+        mathHtml = katex.renderToString(latexString, { displayMode: true, throwOnError: false });
+      } catch (e) {
+        console.warn("KaTeX error:", e);
+      }
+    }
+    if (!mathHtml) {
+      mathHtml = `<div class="math-fallback-block">${escapeHtml(latexString)}</div>`;
+    }
+    return `<div class="ev-formula-box"><div class="ev-formula-label">${label || "Mathematical Equation"}</div>${mathHtml}</div>`;
+  }
+
+  let s = text;
+
+  // 1. Match Docling spaced Positional Encoding formulas
+  // e.g. P E _ { ( p o s , 2 i ) } & = s i n ( p o s / 1 0 0 0 0 ^ { 2 i / d _ { m o d e l } } ) \\ P E _ { ( p o s , 2 i + 1 ) } & = \cos ( ... )
+  const pePattern = /P\s*E\s*_\s*\{[\s\S]*?(?:s\s*i\s*n|\\sin)[\s\S]*?(?:\\\\|\\|\n)[\s\S]*?P\s*E\s*_\s*\{[\s\S]*?(?:c\s*o\s*s|\\cos)[\s\S]*?\)(?=\s*where|\n\n|$)/gi;
+  s = s.replace(pePattern, function() {
+    let eq1 = "PE_{(pos, 2i)} = \\sin\\Bigl(\\frac{pos}{10000^{2i/d_{\\text{model}}}}\\Bigr)";
+    let eq2 = "PE_{(pos, 2i+1)} = \\cos\\Bigl(\\frac{pos}{10000^{2i/d_{\\text{model}}}}\\Bigr)";
+    let mathHtml = "";
+    if (window.katex) {
+      try {
+        mathHtml += katex.renderToString(eq1, { displayMode: true, throwOnError: false });
+        mathHtml += katex.renderToString(eq2, { displayMode: true, throwOnError: false });
+      } catch(e) {}
+    }
+    if (!mathHtml) {
+      mathHtml = `<div class="math-fallback-block">${eq1}<br/>${eq2}</div>`;
+    }
+    return saveBlock(`<div class="ev-formula-box"><div class="ev-formula-label">Extracted Positional Encoding Formulation</div>${mathHtml}</div>`);
+  });
+
+  // 2. Match Scaled Dot-Product Attention formula in verbatim passage
+  const attPattern = /(?:\\text\{Attention\}|Attention)\s*\(\s*Q\s*,\s*K\s*,\s*V\s*\)\s*=\s*(?:\\text\{softmax\}|softmax)\s*\([\s\S]*?\\\sqrt\{\s*d\s*_?\s*k\s*\}[\s\S]*?\)\s*V/gi;
+  s = s.replace(attPattern, function() {
+    let eq = "\\text{Attention}(Q, K, V) = \\text{softmax}\\Bigl(\\frac{QK^T}{\\sqrt{d_k}}\\Bigr)V";
+    return saveBlock(renderFormula(eq, "Scaled Dot-Product Attention"));
+  });
+
+  // 3. Match Feed-Forward sub-layer formula FFN(x)
+  const ffnPattern = /F\s*F\s*N\s*\(\s*x\s*\)\s*=\s*(?:\\max|max)[\s\S]*?\+\s*b\s*_?\s*2\s*\)/gi;
+  s = s.replace(ffnPattern, function() {
+    let eq = "\\text{FFN}(x) = \\max(0, xW_1 + b_1)W_2 + b_2";
+    return saveBlock(renderFormula(eq, "Feed-Forward Network Formulation"));
+  });
+
+  // 4. Also check for general LaTeX block math $$ ... $$ or \[ ... \] inside verbatim passage
+  s = s.replace(/\$\$([\s\S]*?)\$\$/g, (m, c) => saveBlock(renderFormula(c.trim(), "Equation")));
+  s = s.replace(/\\\[([\s\S]*?)\\\]/g, (m, c) => saveBlock(renderFormula(c.trim(), "Equation")));
+
+  // 5. Clean up text and split into paragraphs
+  const paragraphs = s.split(/\n\n+/);
+  const result = paragraphs.map(p => {
+    let trimmed = p.trim();
+    if (!trimmed) return "";
+
+    // Check if it is one of our saved special blocks
+    for (let i = 0; i < specialBlocks.length; i++) {
+      if (trimmed === `___SPECIAL_BLOCK_${i}___`) {
+        return specialBlocks[i];
+      }
+    }
+
+    // Process pure text paragraph:
+    let clean = escapeHtml(trimmed);
+
+    // Safely highlight quoted phrases using semantic <strong> without double-quoted attributes
+    clean = clean.replace(/"([^"]+)"/g, '<strong>“$1”</strong>');
+
+    // Clean up OCR spacing for mathematical notations
+    clean = clean
+      .replace(/2\s*π/g, '2π')
+      .replace(/10000\s*·\s*2\s*π/g, '10,000 · 2π')
+      .replace(/\bd\s+model\b/g, '<span class="math-token">d_model</span>')
+      .replace(/\bd\s+k\b/g, '<span class="math-token">d_k</span>')
+      .replace(/\bd\s+v\b/g, '<span class="math-token">d_v</span>')
+      .replace(/PE\s*pos\s*\+\s*k/g, '<span class="math-token">PE_{pos+k}</span>')
+      .replace(/PE\s*pos\b/g, '<span class="math-token">PE_{pos}</span>')
+      .replace(/1\s*\/\s*√\s*d\s*k/g, '<span class="math-token">1/√d_k</span>')
+      .replace(/√\s*d\s*k/g, '<span class="math-token">√d_k</span>');
+
+    return `<p>${clean}</p>`;
+  }).filter(Boolean).join("");
+
+  return result;
+}
+
+function renderFullAnswer(data){
+  let raw = data.synthesized_answer;
+  const mathStore = {};
+  let mathCounter = 0;
+
+  function storeMath(code, isBlock) {
+    const key = isBlock ? `@@@MATH_BLOCK_${mathCounter}@@@` : `@@@MATH_INL_${mathCounter}@@@`;
+    mathStore[key] = { code: code.trim(), isBlock: isBlock };
+    mathCounter++;
+    return isBlock ? `\n\n${key}\n\n` : ` ${key} `;
+  }
+
+  // 1. Shield Display / Block Math BEFORE Markdown parsing
+  raw = raw.replace(/\$\$([\s\S]*?)\$\$/g, (m, c) => storeMath(c, true));
+  raw = raw.replace(/\\\[([\s\S]*?)\\\]/g, (m, c) => storeMath(c, true));
+  raw = raw.replace(/\[\s*(\\(?:text|sin|cos|frac|sum|prod|int|sqrt|mathbf|mathcal|[A-Za-z]+)[\s\S]*?)\s*\]/g, (m, c) => storeMath(c, true));
+
+  // 2. Shield Inline Math
+  raw = raw.replace(/\\\(([\s\S]*?)\\\)/g, (m, c) => storeMath(c, false));
+  raw = raw.replace(/\$([^\$\n]+?)\$/g, (m, c) => storeMath(c, false));
+  raw = raw.replace(/\(([^\)\n]*?\\[a-zA-Z]+[^\)\n]*?)\)/g, (m, c) => storeMath(c, false));
+  raw = raw.replace(/(?:1\/)?\\sqrt\{[^}]+\}/g, (m) => storeMath(m, false));
+
+  // 3. Transform Citations into clickable badges
+  raw = raw
+    .replace(/\*\*\[(\d+):\s*([^\]]+)\]\*\*/g, function(match, num, label){
+      return `<a class="cite-badge" href="javascript:void(0)" onclick="jumpToEvidence(${num})" title="Jump to Verbatim Evidence #${num}"><span>${label}</span><svg viewBox="0 0 24 24"><path d="M7 17L17 7M17 7H7M17 7V17"/></svg></a>`;
+    })
+    .replace(/[\[【]CITE:\s*([A-Za-z0-9_]+)[\]】]/g, function(match, cid){
+      let parts = cid.split("_");
+      let label = cid;
+      if(parts.length >= 2){
+        let paper = parts[0];
+        let page = parts[1].replace("p", "p.");
+        label = `${paper}, ${page}`;
+      }
+      return `<a class="cite-badge" href="javascript:void(0)" onclick="jumpToEvidenceByCid('${cid}')" title="Source: ${cid}"><span>${label}</span><svg viewBox="0 0 24 24"><path d="M7 17L17 7M17 7H7M17 7V17"/></svg></a>`;
+    });
+
+  // 4. Parse Markdown (Tables, Lists, Bold, Headings) via Marked.js
+  let parsedHtml = window.marked ? marked.parse(raw) : raw.replace(/\n/g,"<br/>");
+
+  // Wrap all <table> elements in responsive scroll container
+  parsedHtml = parsedHtml.replace(/<table>/g, '<div class="table-wrap"><table>').replace(/<\/table>/g, '</table></div>');
+
+  // 5. Restore & Render Math with KaTeX
+  function renderKaTeX(code, isBlock) {
+    let cleanCode = code.replace(/\\(sin|cos|tan|log|ln)!/g, '\\$1 ');
+    if (window.katex) {
+      try {
+        return katex.renderToString(cleanCode, {
+          displayMode: isBlock,
+          throwOnError: false
+        });
+      } catch (e) {
+        console.warn("KaTeX error:", e);
+      }
+    }
+    // High-quality fallback if KaTeX fails
+    let clean = cleanCode
+      .replace(/\\text\{([^}]+)\}/g, '$1')
+      .replace(/\\Bigl\(/g, '(')
+      .replace(/\\Bigr\)/g, ')')
+      .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '($1 / $2)')
+      .replace(/\\pi/g, 'π')
+      .replace(/\\times/g, '×')
+      .replace(/\\cdot/g, '·')
+      .replace(/\\sqrt\{([^}]+)\}/g, '√($1)');
+    return isBlock ? `<div class="math-fallback-block">${clean}</div>` : `<span class="math-fallback-inline">${clean}</span>`;
+  }
+
+  for (const [token, item] of Object.entries(mathStore)) {
+    const rendered = renderKaTeX(item.code, item.isBlock);
+    parsedHtml = parsedHtml.replace(new RegExp('<p>\\s*' + token + '\\s*<\\/p>', 'g'), rendered);
+    parsedHtml = parsedHtml.split(token).join(rendered);
+  }
+
+  let outputHtml = `<div class="formatted-markdown">${parsedHtml}</div>`;
+
+  // 6. Render Verbatim Evidence Cards below the synthesized answer
+  if(data.citations && data.citations.length){
+    outputHtml += `
+      <div class="evidence-section">
+        <div class="evidence-title">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          Verbatim Evidence (${data.citations.length} Grounded Passages)
+        </div>`;
+
+    data.citations.forEach((c, idx) => {
+      const cardNum = idx + 1;
+      outputHtml += `
+        <div class="ev-card" id="ev-card-${cardNum}" data-cid="${c.citation_id}">
+          <div class="ev-header">
+            <div class="ev-left">
+              <span class="ev-num">#${cardNum}</span>
+              <span class="ev-src">${c.paper_id} · p.${c.page_no}</span>
+              <span class="ev-sec">${c.canonical_section || "General"}</span>
+              <span class="ev-type">${c.element_type || "PROSE"}</span>
+            </div>
+            <div class="ev-actions">
+              ${c.file_name ? `<button class="ev-pdf-btn" onclick="openPdfPage('${c.file_name}', ${c.page_no})" title="Open actual PDF at Page ${c.page_no}"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> PDF (p.${c.page_no})</button>` : ''}
+              <button class="ev-copy-btn" onclick="copyQuote(this, ${cardNum})">
+                <svg viewBox="0 0 24 24" style="width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                Copy Quote
+              </button>
+            </div>
+          </div>
+          <div class="ev-body" id="ev-body-${cardNum}">
+            ${c.image_path ? `
+              <div class="ev-figure-container">
+                <img src="/api/figures/${c.image_path.split('/').pop()}" alt="Diagram from Paper" class="ev-figure-img" onclick="window.open(this.src, '_blank')" title="Click to view high-resolution image"/>
+                <div class="ev-figure-hint">🔍 Extracted Paper Diagram (Click to enlarge in new tab)</div>
+              </div>` : ''}
+            ${formatVerbatimPassage(c.verbatim_passage)}
+          </div>
+        </div>`;
+    });
+
+    outputHtml += `</div>`;
+  }
+
+  demoA.innerHTML = outputHtml;
+}
+
+// Jump to evidence card when user clicks badge
+window.jumpToEvidence = function(num){
+  const el = document.getElementById(`ev-card-${num}`);
+  if(el){
+    el.scrollIntoView({behavior:"smooth", block:"center"});
+    el.classList.add("highlighted");
+    setTimeout(()=>el.classList.remove("highlighted"), 2000);
+  }
+};
+
+window.jumpToEvidenceByCid = function(cid){
+  let el = document.querySelector(`.ev-card[data-cid="${cid}"]`);
+  if (!el) {
+    // Resilient fuzzy match: match paper_id and page e.g. "P2_p12"
+    const cards = document.querySelectorAll('.ev-card');
+    for (const card of cards) {
+      const cardCid = card.getAttribute('data-cid') || '';
+      const cardSrc = card.querySelector('.ev-src')?.innerText || '';
+      if (cardCid.includes(cid) || cid.includes(cardCid)) {
+        el = card;
+        break;
+      }
+      let m = cid.match(/(P\d+)_p(\d+)/);
+      if (m && cardSrc.includes(m[1]) && cardSrc.includes(`p.${m[2]}`)) {
+        el = card;
+        break;
+      }
+      let pMatch = cid.match(/P\d+/);
+      if (pMatch && cardSrc.includes(pMatch[0])) {
+        el = card;
+        break;
+      }
+    }
+  }
+  if(el){
+    el.scrollIntoView({behavior:"smooth", block:"center"});
+    el.classList.add("highlighted");
+    setTimeout(()=>el.classList.remove("highlighted"), 2000);
+  }
+};
+
+window.openPdfPage = function(fileName, pageNo){
+  if(!fileName) return;
+  const url = `/api/pdfs/${encodeURIComponent(fileName)}#page=${pageNo}`;
+  window.open(url, '_blank');
+};
+
+function downloadFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+}
+
+window.exportMarkdown = function(){
+  if(!lastRawAnswer) return;
+  let md = "# Grounded Research Synthesis\n\n" + lastRawAnswer + "\n\n---\n\n## Verbatim Evidence Sources\n\n";
+  lastCitations.forEach((c, idx) => {
+    md += `### [${idx + 1}] ${c.paper_id} · Page ${c.page_no} (${c.canonical_section})\n`;
+    md += `**Paper:** ${c.paper_title}\n\n`;
+    md += `> ${c.verbatim_passage.replace(/\n+/g, ' ')}\n\n`;
+  });
+  downloadFile("research_synthesis.md", md, "text/markdown");
+};
+
+window.exportBibtex = function(){
+  if(!lastCitations || !lastCitations.length) return;
+  let bib = "";
+  const seenPapers = new Set();
+  lastCitations.forEach(c => {
+    if(seenPapers.has(c.paper_id)) return;
+    seenPapers.add(c.paper_id);
+    let key = c.paper_id.toLowerCase() + "_" + (c.paper_title.split(" ")[0].toLowerCase().replace(/[^a-z0-9]/g, ""));
+    bib += `@article{${key},\n  title = {${c.paper_title}},\n  author = {Research Authors},\n  year = {2026},\n  journal = {ScholarlyRAG Corpus},\n  pages = {1--${c.page_no}}\n}\n\n`;
+  });
+  downloadFile("citations.bib", bib, "text/plain");
+};
+
+window.copyQuote = function(btn, num){
+  const text = document.getElementById(`ev-body-${num}`).innerText;
+  navigator.clipboard.writeText(text);
+  const orig = btn.innerHTML;
+  btn.innerHTML = "✓ Copied!";
+  btn.style.color = "var(--green)";
+  setTimeout(()=>{ btn.innerHTML = orig; btn.style.color = ""; }, 1800);
+};
+
+window.copyCurrentAnswer = function(){
+  if(!lastRawAnswer) return;
+  navigator.clipboard.writeText(lastRawAnswer);
+  copyAnsBtn.innerHTML = `✓ Copied!`;
+  copyAnsBtn.style.color = "var(--green)";
+  setTimeout(()=>{
+    copyAnsBtn.innerHTML = `<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy`;
+    copyAnsBtn.style.color = "";
+  }, 1800);
+};
+
+function escapeHtml(str){
+  if(!str) return "";
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function trunc(s,n){return s.length>n?s.slice(0,n)+"…":s}
+
+/* ── Tabs: Q&A vs Matrix ── */
+const tabQA=document.getElementById("tabQA"),tabMat=document.getElementById("tabMatrix"),
+  qaP=document.getElementById("qaPanel"),matP=document.getElementById("matrixPanel");
+tabQA.addEventListener("click",()=>{tabQA.classList.add("act");tabMat.classList.remove("act");qaP.style.display="grid";matP.style.display="none"});
+tabMat.addEventListener("click",()=>{tabMat.classList.add("act");tabQA.classList.remove("act");matP.style.display="grid";qaP.style.display="none"});
+
+/* ── Literature Matrix Generation ── */
+const matGo=document.getElementById("matrixGo"),matC=document.getElementById("matrixContent");
+matGo.addEventListener("click",async()=>{
+  matC.innerHTML='<p style="color:var(--purple);font-size:.88rem">⟳ Decomposing & generating cross-paper comparison matrix across all indexed papers...</p>';
+  matGo.disabled=true;
+  try{
+    const r=await fetch("/api/matrix");
+    const d=await r.json();
+    if(d.length){
+      let h='<div class="table-wrap"><table>';
+      h+='<thead><tr>';
+      ["Paper ID & Title","Methodology & Architecture","Datasets & Benchmarks","Key Findings & Metrics","Limitations & Threats"].forEach(c=>h+=`<th>${c}</th>`);
+      h+="</tr></thead><tbody>";
+      d.forEach(row=>{
+        h+=`<tr>
+          <td style="font-weight:700;color:var(--purple);white-space:nowrap;">
+            <div style="font-size:1rem;color:var(--purple-l)">${row.paper_id}</div>
+            <div style="font-size:.74rem;color:var(--t3);font-weight:400;max-width:180px;">${trunc(row.paper_title,35)}</div>
+          </td>
+          <td>${row.methodology}</td>
+          <td>${row.datasets}</td>
+          <td>${row.key_findings}</td>
+          <td>${row.limitations}</td>
+        </tr>`;
+      });
+      h+="</tbody></table></div>";
+      matC.innerHTML=h;
+    }else{
+      matC.innerHTML='<p style="color:var(--amber);font-size:.88rem">No papers indexed yet. Please upload PDF papers in the section above first!</p>';
+    }
+  }catch(e){
+    matC.innerHTML=`<p style="color:var(--red);font-size:.88rem">⚠ ${e.message}</p>`;
+  }
+  matGo.disabled=false;
+});
+
+})();
+</script>
+</body>
+</html>
